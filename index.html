@@ -437,6 +437,7 @@ table.spec td{color:#fff0f6;font-variant-numeric:tabular-nums}
         <li><b>大当たり中（右打ち）</b>：右下のアタッカーが開きます。10カウント入賞で次のラウンドへ。STタイプの大当たりではVゾーン通過でST確定のキュインが鳴ります（時短タイプでは鳴りません）。</li>
         <li><b>ST160回（右打ち）</b>：電チューが開き続け、大当たり確率が1/99.9にアップ。当たればST再セットで連チャン継続！</li>
         <li><b>時短100回（右打ち）</b>：電チューサポート付き。引き戻せばST突入です。</li>
+        <li><b>ST・時短中の振り分け</b>：ヘソ・電チューどちらの保留で当たっても、電チュー振り分け（10R 60%／5R 40%）でST確定です。</li>
         <li>玉がなくなったら「玉補給」で無料追加できます。</li>
       </ul>
     </section>
@@ -447,8 +448,9 @@ table.spec td{color:#fff0f6;font-variant-numeric:tabular-nums}
         <tr><th>大当たり確率</th><td>通常時 約1/319.7<br>ST中 約1/99.9</td></tr>
         <tr><th>ST</th><td>160回転・継続率 約80.0%</td></tr>
         <tr><th>時短</th><td>100回転（引き戻し率 約26.9%）</td></tr>
-        <tr><th>ヘソ入賞時</th><td>10R・ST突入 50%<br>3R・ST突入 25%<br>3R・時短100回 25%</td></tr>
+        <tr><th>ヘソ入賞時（通常時）</th><td>10R・ST突入 50%<br>3R・ST突入 25%<br>3R・時短100回 25%</td></tr>
         <tr><th>電チュー入賞時</th><td>10R・ST 60% ／ 5R・ST 40%</td></tr>
+        <tr><th>ST・時短中</th><td>入賞口（ヘソ／電チュー）によらず電チュー振り分け<br>10R・ST 60% ／ 5R・ST 40%（ST確定）</td></tr>
         <tr><th>ラウンド</th><td>10カウント／R・アタッカー賞球10<br>10R 約1,000発／5R 約500発／3R 約300発</td></tr>
         <tr><th>賞球</th><td>ヘソ3 ／ 電チュー1 ／ 一般入賞口5</td></tr>
         <tr><th>397プレミア</th><td>3・9・7停止で<b>397発プレゼント</b><br>（通常時 約1/786回転・大当たり確定ではない）</td></tr>
@@ -481,7 +483,9 @@ table.spec td{color:#fff0f6;font-variant-numeric:tabular-nums}
 "use strict";
 /* ================= spec (verified by Monte Carlo) =================
    通常 1/319.7 / ST 1/99.9 x160 (継続率80.0%) / 時短100 (引戻し26.9%)
-   ヘソ: 10R ST50% / 3R ST25% / 3R 時短25%   電チュー: 10R60% / 5R40% (全てST)
+   ヘソ(通常時): 10R ST50% / 3R ST25% / 3R 時短25%
+   ST・時短中は入賞口によらず電チュー振り分け: 10R60% / 5R40% (全てST)
+   振り分けは保留取得時ではなく消化時(回転開始時)のモードで判定する
    平均連チャン約4.3連・平均出玉約3,320発 (20万回シミュレーション) */
 var P_NORMAL=1/319.7, P_ST=1/99.9, ST_SPINS=160, JITAN_SPINS=100;
 /* Digit figures 1-9. Each carries a faint motif drawn behind the
@@ -1333,15 +1337,14 @@ function drawResult(source){
      player who kept shooting right stay in ST forever, with stLeft
      going negative). */
   var p=(S.mode==="st"&&S.reserves.length<S.stLeft)?P_ST:P_NORMAL;
-  var hit=Math.random()<p, type=null, rounds=0, after=null;
-  if(hit){
-    var r=Math.random();
-    if(source==="denchu"){rounds=r<0.60?10:5;after="st"}
-    else if(r<0.50){rounds=10;after="st"}
-    else if(r<0.75){rounds=3;after="st"}
-    else{rounds=3;after="jitan"}
-    type={rounds:rounds,after:after};
-  }
+  var hit=Math.random()<p;
+  /* The bonus type (rounds / ST-vs-jitan) is NOT decided here.
+     It is drawn at spin start by decideType(), from the mode at
+     digestion time: a heso reserve taken in normal play and carried
+     over the first bonus must not downgrade an ST/jitan hit to the
+     3R-jitan type, and in ST/jitan every hit uses the denchu
+     distribution regardless of which pocket the reserve came from.
+     Only hit/miss (for the 先読み colour) is fixed at entry. */
   var reach=0;
   if(hit){var q=Math.random();reach=q<0.45?4:q<0.75?3:q<0.90?2:1}
   else{var q2=Math.random();reach=q2<0.003?4:q2<0.012?3:q2<0.03?2:q2<0.07?1:0}
@@ -1350,11 +1353,32 @@ function drawResult(source){
   if(hit)color=c<0.15?"rainbow":c<0.60?"red":c<0.90?"green":"blue";
   else if(reach>0)color=c<0.08?"red":c<0.33?"green":"blue";
   else color=c<0.03?"green":"blue";
-  var figure=hit?(rounds===10?[7,9,3][Math.floor(Math.random()*3)]:
-                   rounds===5?[5,8,1][Math.floor(Math.random()*3)]:
-                               [2,4,6][Math.floor(Math.random()*3)])
-                :1+Math.floor(Math.random()*9);
-  return {hit:hit,type:type,reach:reach,color:color,figure:figure,source:source};
+  /* Figure is a placeholder until decideType() at spin start picks
+     one from the band matching the drawn rounds (10R/5R/3R), so the
+     stopped digits always agree with the bonus that follows. For a
+     miss it is only the reach figure, so a plain random digit. */
+  var figure=1+Math.floor(Math.random()*9);
+  return {hit:hit,type:null,reach:reach,color:color,figure:figure,source:source};
+}
+function decideType(res){
+  /* Called when a reserve starts spinning. Distribution follows the
+     mode at digestion, not the pocket the reserve entered through:
+       ST / jitan : denchu distribution, 10R 60% / 5R 40%, always ST
+                    (ST hit = ST re-set, jitan hit = pull-back to ST,
+                    as the how-to-play promises -- no 3R-jitan
+                    downgrade from a carried-over heso reserve)
+       normal     : heso distribution, 10R ST 50% / 3R ST 25% /
+                    3R jitan 25% (unchanged) */
+  if(!res.hit)return;
+  var r=Math.random(), rounds, after;
+  if(S.mode==="st"||S.mode==="jitan"){rounds=r<0.60?10:5;after="st"}
+  else if(r<0.50){rounds=10;after="st"}
+  else if(r<0.75){rounds=3;after="st"}
+  else{rounds=3;after="jitan"}
+  res.type={rounds:rounds,after:after};
+  res.figure=rounds===10?[7,9,3][Math.floor(Math.random()*3)]:
+             rounds===5?[5,8,1][Math.floor(Math.random()*3)]:
+                         [2,4,6][Math.floor(Math.random()*3)];
 }
 function addReserve(source){
   if(S.mode==="bonus")return;
@@ -1479,6 +1503,9 @@ function premiere397(fast,res){
 function maybeSpin(){
   if(S.spinning||S.mode==="bonus"||S.reserves.length===0)return;
   var res=S.reserves.shift();renderReserves();
+  /* Bonus type + figure are drawn now, from the mode this spin is
+     digested in (see decideType), before the final digits are set. */
+  decideType(res);
   S.spinning=true;S.spins++;S.spinsSinceHit++;
   if(S.mode==="st"&&S.stLeft>0){S.stLeft--}
   if(S.mode==="jitan"&&S.jitanLeft>0){S.jitanLeft--}
@@ -1487,8 +1514,9 @@ function maybeSpin(){
   var spinMs=(res.reach>0?(res.reach>=3?7500:5200):(fast?1300:2400))/S.speed;
   setSakuna(res.reach>=3?"surprise":"base");
   setMsg(res.reach>0?"…！？":"回転中…");
-  /* Final digits are decided up front (hit/reach were already drawn
-     when the reserve was taken) so the reels can stop one by one:
+  /* Final digits are decided up front (hit/reach were drawn when the
+     reserve was taken, type/figure just now in decideType) so the
+     reels can stop one by one:
      left, then right, then middle last — like a real machine.
      A non-reach miss never stops with left===right, so it cannot
      look like a reach that never happened. */
