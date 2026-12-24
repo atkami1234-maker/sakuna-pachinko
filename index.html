@@ -390,6 +390,9 @@ table.spec td{color:#fff0f6;font-variant-numeric:tabular-nums}
       <button class="sheet-close" id="historyClose" aria-label="アップデート履歴を閉じる">閉じる</button>
     </div>
     <div class="sheet-body" id="historyBody" tabindex="0">
+      <div class="ver"><h3>ver.9</h3><ul>
+        <li>アクセス解析（GoatCounter）を追加しました（Cookieなし・画面にカウンタは表示されません）</li>
+      </ul></div>
       <div class="ver"><h3>ver.8</h3><ul>
         <li>バージョン表示とアップデート履歴を追加</li>
       </ul></div>
@@ -506,7 +509,7 @@ table.spec td{color:#fff0f6;font-variant-numeric:tabular-nums}
       </div>
     </div>
     <div class="versionrow">
-      <button class="versionbtn" id="versionBtn" aria-haspopup="dialog" aria-controls="historySheet" aria-expanded="false">ver.8</button>
+      <button class="versionbtn" id="versionBtn" aria-haspopup="dialog" aria-controls="historySheet" aria-expanded="false">ver.9</button>
     </div>
   </main>
 
@@ -584,7 +587,7 @@ table.spec td{color:#fff0f6;font-variant-numeric:tabular-nums}
     </section>
 
     <section class="panel">
-      <p class="note">本作は非公式ファン作品です。公式イラスト・公式楽曲・本人ボイスは使用せず、AI描き起こしのファンアートとオリジナル生成音のみで構成しています。無料玉制で、換金・景品交換等の要素はありません。キュイン音は既存機種の音源の複製ではなく、小さな前置きの加速連打から等間隔の本発音へつなぐオリジナル生成音です。</p>
+      <p class="note">本作は非公式ファン作品です。公式イラスト・公式楽曲・本人ボイスは使用せず、AI描き起こしのファンアートとオリジナル生成音のみで構成しています。無料玉制で、換金・景品交換等の要素はありません。アクセス解析（GoatCounter・Cookieなし）を使用しています。キュイン音は既存機種の音源の複製ではなく、小さな前置きの加速連打から等間隔の本発音へつなぐオリジナル生成音です。</p>
     </section>
   </aside>
 </div>
@@ -2817,5 +2820,10 @@ requestAnimationFrame(frame);
 })();
 </script>
 <!-- PWA-SW:END -->
+<!-- GOATCOUNTER:BEGIN (sakuna-pachinko) -->
+<script>
+(function(){"use strict";if(location.hostname!=="atkami1234-maker.github.io")return;if(location.pathname.indexOf("/sakuna-pachinko/")!==0)return;if(document.querySelector('script[data-goatcounter="https://sakuna-pachinko.goatcounter.com/count"]'))return;var s=document.createElement("script");s.async=true;s.dataset.goatcounter="https://sakuna-pachinko.goatcounter.com/count";s.src="https://gc.zgo.at/count.js";(document.head||document.documentElement).appendChild(s);})();
+</script>
+<!-- GOATCOUNTER:END (sakuna-pachinko) -->
 </body>
 </html>
