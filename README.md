@@ -2,6 +2,8 @@
 
 結城さくなの非公式ファン作品です。公式とは関係ありません。無料で遊べるシミュレーションで、換金・景品交換はありません。
 
+現在の表示版は ver.10 です（データリセット確認・別タブ引き継ぎ競合・ゲスト警告表示・V外れ時短突入時の残保留再抽選・タイマー蓄積・タブ復帰時の演出優先度の修正）。
+
 ## Windowsにインストールする
 
 このパッケージをHTTPSで配信できる場所（GitHub Pages等）に置いてから、そのURLをWindowsのブラウザで開いてインストールします。`index.html` をファイルとして直接開くだけではPWAインストールはできません（Service WorkerはHTTPSまたはlocalhostでのみ動きます）。
@@ -27,7 +29,7 @@
 ## 更新するとき
 
 - ゲームを更新したら `index.html` と `sw.js` を再アップロードする（アイコンやmanifestが変わったときはそれらも）
-- その際 `sw.js` の `CACHE_NAME` のバージョン番号を必ず上げる（現在：`sakuna-pachinko-pwa-v10`）。上げないと古いキャッシュが表示され続けることがあります
+- その際 `sw.js` の `CACHE_NAME` のバージョン番号を必ず上げる（現在：`sakuna-pachinko-pwa-v11`）。上げないと古いキャッシュが表示され続けることがあります
 - インストール済みアプリは、次回起動時（オンライン時）に新しいバージョンへ更新されます
 - 更新が検知されると「新しいバージョンがあります」バナーが表示されます（プレイ中のゲームが終わってから再読み込みしてください）
 
@@ -35,7 +37,7 @@
 
 - `index.html` … ゲーム本体（画像等は埋め込み済みで自己完結。末尾にPWA更新バナー用の `<!-- PWA-SW:BEGIN (sakuna-pachinko-pwa) -->`〜`<!-- PWA-SW:END -->` マーク付きブロックが入ります。次回パッケージ更新時はこのブロックを保持してください）
 - `manifest.webmanifest` … PWAマニフェスト
-- `sw.js` … オフライン用Service Worker（CACHE_NAME: `sakuna-pachinko-pwa-v10`）
+- `sw.js` … オフライン用Service Worker（CACHE_NAME: `sakuna-pachinko-pwa-v11`）
 - `icon-192.png` / `icon-512.png` … アプリアイコン
 
 ## アクセス解析（GoatCounter）
