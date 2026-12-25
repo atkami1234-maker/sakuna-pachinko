@@ -394,6 +394,10 @@ body.guest-banner-top .tab-banner.show{position:fixed;z-index:70;
       <button class="sheet-close" id="historyClose" aria-label="アップデート履歴を閉じる">閉じる</button>
     </div>
     <div class="sheet-body" id="historyBody" tabindex="0">
+      <div class="ver"><h3>ver.13</h3><ul>
+        <li>大当たり終了直後に保存されたセーブを読み込むと持ち玉が1発増えるずれを修正しました</li>
+        <li>スペック表のリーチ期待度・保留先読みが通常時の値であることを明記しました</li>
+      </ul></div>
       <div class="ver"><h3>ver.12</h3><ul>
         <li>リセット・別タブ引き継ぎ時に予約済みのキュイン等の音も止まるよう修正し、引き継ぎ後の表情・スタート画面の続き表示を最新状態に合わせました</li>
         <li>演出速度を切り替えてもキュインのランプ・振動が音とずれないよう修正し、リーチ名メッセージの保護時間も新しい速度に追随するよう修正</li>
@@ -533,7 +537,7 @@ body.guest-banner-top .tab-banner.show{position:fixed;z-index:70;
       </div>
     </div>
     <div class="versionrow">
-      <button class="versionbtn" id="versionBtn" aria-haspopup="dialog" aria-controls="historySheet" aria-expanded="false">ver.12</button>
+      <button class="versionbtn" id="versionBtn" aria-haspopup="dialog" aria-controls="historySheet" aria-expanded="false">ver.13</button>
     </div>
   </main>
 
@@ -592,8 +596,8 @@ body.guest-banner-top .tab-banner.show{position:fixed;z-index:70;
         <tr><th>397プレミア</th><td>3・9・7停止で<b>397発プレゼント</b><br>（通常時 約1/786回転・大当たり確定ではない）</td></tr>
         <tr><th>回転率</th><td>左打ち最適で約20回／250発打ち出し（物理実測）<br>賞球を差し引いた純消費では約34回転／250発</td></tr>
         <tr><th>平均連チャン</th><td>約4.3連（平均総払出 約3,320発／初当たり1回あたり）<br>※総払出は打ち出し玉を差し引く前の払い出し総量です</td></tr>
-        <tr><th>リーチ期待度</th><td>むーちゃん 約1% ／ たまおね 約3%<br>お給仕 約10% ／ 歌枠SP 約32%</td></tr>
-        <tr><th>保留先読み</th><td>青 約0.03% ／ 緑 約2% ／ 赤 約20% ／ 虹 大当たり確定</td></tr>
+        <tr><th>リーチ期待度（通常時）</th><td>むーちゃん 約1% ／ たまおね 約3%<br>お給仕 約10% ／ 歌枠SP 約32%<br>※ST中は大当たり確率が上がるため期待度も上がります</td></tr>
+        <tr><th>保留先読み（通常時）</th><td>青 約0.03% ／ 緑 約2% ／ 赤 約20% ／ 虹 大当たり確定<br>※ST中は大当たり確率が上がるため期待度も上がります</td></tr>
       </table>
       <p class="note">確率・振り分け・V通過率は内部抽選と一致させ、計算とモンテカルロ検証で確認しています（ST継続率＝1−(1−1/99.9)<sup>160</sup>＝約80.0%、通常時V通過率75%、電チュー振り分けV通過率100%）。盤面の入賞率は物理シミュレーションで実測し、通常時はヘソ入賞率約8%です。回転率の「約20回／250発」は打ち出し玉基準で、ヘソ賞球などの戻りを差し引いた純消費基準では約34回転／250発と、実機の回転率表記（純消費基準）と比べると甘めの調整です。通常時は玉が減り、ST中は電チュー入賞と保留満タン自動停止で目減りが抑えられます。</p>
     </section>
@@ -2499,8 +2503,16 @@ function serializeSave(){
       spinAtHit:S.bonus.spinAtHit,chainAtHit:S.bonus.chainAtHit,
       roundRemainingMs:S.bonus.timer?S.bonus.timer.remainingMs():S.bonus.roundRemainingMs};
   }
+  /* Only live balls count as in flight. A ball already settled
+     (pocket entry paid, foul return credited) is marked dead but
+     stays in balls[] until the main loop splices it; counting it
+     would hand it back again on restore (+1 持ち玉) -- e.g. the
+     10th attacker count ends the bonus and saves synchronously
+     from inside stepBall, before that ball is spliced. */
+  var inFlight=0;
+  for(var i=0;i<balls.length;i++)if(!balls[i].dead)inFlight++;
   return {version:SAVE_VERSION,savedAt:Date.now(),owner:sessionTabId,
-    state:{balls:S.balls,inFlight:balls.length,supplied:S.supplied,
+    state:{balls:S.balls,inFlight:inFlight,supplied:S.supplied,
       launched:S.launched,paid:S.paid,spins:S.spins,
       spinsSinceHit:S.spinsSinceHit,hits:S.hits,chain:S.chain,
       maxChain:S.maxChain,mode:S.mode,stLeft:S.stLeft,jitanLeft:S.jitanLeft,
