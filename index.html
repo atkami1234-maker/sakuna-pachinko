@@ -402,6 +402,11 @@ body.history-open .cabinet,body.history-open .cabinet *{animation-play-state:pau
     </div>
     <div class="sheet-body" id="historyBody" tabindex="0">
       <p class="note">表示中はゲームが一時停止します。閉じると続きから再開します。</p>
+      <div class="ver"><h3>ver.18</h3><ul>
+        <li>持ち玉が上限に近いときに、一般入賞口の「+5」表示が実際に加算された玉数どおりになるよう修正しました</li>
+        <li>ハンドルのドラッグ終了を取り逃しても、ハンドルが操作できなくなったり打ち出しが続いたりしないよう修正しました（ウィンドウの外で離した場合やフォーカスが外れた場合も含みます）</li>
+        <li>ハンドルにフォーカスした状態でCtrl／Meta／Alt＋矢印キーを押しても強さが変わらず、ブラウザのショートカットを奪わないよう修正し、Home／End／PageUp／PageDownキーでも強さを変えられるようにしました</li>
+      </ul></div>
       <div class="ver"><h3>ver.17</h3><ul>
         <li>ハンドルがマウスの右ボタン・中ボタンでも操作できてしまい、離したときにメニューが出る問題を修正しました（操作は左ボタンとタッチのみになります）</li>
       </ul></div>
@@ -565,7 +570,7 @@ body.history-open .cabinet,body.history-open .cabinet *{animation-play-state:pau
       </div>
     </div>
     <div class="versionrow">
-      <button class="versionbtn" id="versionBtn" aria-haspopup="dialog" aria-controls="historySheet" aria-expanded="false">ver.17</button>
+      <button class="versionbtn" id="versionBtn" aria-haspopup="dialog" aria-controls="historySheet" aria-expanded="false">ver.18</button>
     </div>
   </main>
 
@@ -1654,7 +1659,7 @@ function stepBall(b,dt){
     if(attackerOpen&&Math.abs(b.x-ATTACKER.x)<ATTACKER.w/2&&b.y>ATTACKER.y-8&&b.y<ATTACKER.y+20){
       b.dead=true;onAttacker(Math.abs(b.x-ATTACKER.x)<V_W/2);return}
     if(b.y>540&&b.y<566){
-      if(Math.abs(b.x-58)<22){b.dead=true;pay(5,"一般入賞口 +5");sePocket(false);return}
+      if(Math.abs(b.x-58)<22){b.dead=true;pay(5,"一般入賞口");sePocket(false);return}
     }
   }
   /* Anti-stuck insurance: a ball that has barely moved for ~2.5s
@@ -1819,7 +1824,10 @@ function creditBalls(n){
 function pay(n,msg,pri){
   var actual=creditBalls(n);
   S.paid+=actual;
-  if(msg)setMsg(actual<n?msg+"（持ち玉上限）":msg,pri||0);
+  /* msg is a label only: the "+N" shown is the amount actually
+     credited, so near the tray cap it reads e.g. 一般入賞口 +2
+     （持ち玉上限）instead of a fixed +5 that was not all paid. */
+  if(msg)setMsg(msg+" +"+actual+(actual<n?"（持ち玉上限）":""),pri||0);
   updateHud();
   return actual;
 }
@@ -3018,13 +3026,20 @@ $("btnRight").addEventListener("click",function(){initAudio();setPower(84)});
   function angle(e){var c=center(e);return Math.atan2(c.dy,c.dx)}
   function wrapPi(a){while(a>Math.PI)a-=Math.PI*2;while(a<-Math.PI)a+=Math.PI*2;return a}
   el.addEventListener("pointerdown",function(e){
-    if(dragging)return; /* one finger owns the handle at a time */
     /* Left button / primary touch only: right- and middle-button
        drags must not turn the handle (or fire balls). */
     if(e.button!==0||e.isPrimary===false)return;
+    if(dragging){
+      if(e.pointerId!==activeId)return; /* one finger owns the handle */
+      /* The same pointer pressing again means its previous pointerup
+         was missed: clear the stale drag, then fall through to a
+         fresh grab instead of staying unresponsive. */
+      dragging=false;activeId=null;
+    }
     initAudio();dragging=true;activeId=e.pointerId;angleMode=false;
     startY=e.clientY;startP=S.power;startA=angle(e);lastA=startA;cumA=0;
-    el.setPointerCapture(e.pointerId);e.preventDefault();
+    try{el.setPointerCapture(e.pointerId)}catch(err){}
+    e.preventDefault();
   });
   el.addEventListener("pointermove",function(e){
     if(!dragging||e.pointerId!==activeId)return;
@@ -3058,15 +3073,39 @@ $("btnRight").addEventListener("click",function(){initAudio();setPower(84)});
       setPower(startP+(e.clientY-startY)*0.45);
     }
   });
-  ["pointerup","pointercancel"].forEach(function(ev){
-    el.addEventListener(ev,function(e){
-      if(e.pointerId===activeId){dragging=false;activeId=null}})});
+  function endDrag(e,cancelled){
+    if(!dragging||e.pointerId!==activeId)return;
+    /* releasing a non-left mouse button does not end the drag */
+    if(!cancelled&&e.pointerType==="mouse"&&e.button!==0)return;
+    dragging=false;activeId=null;
+  }
+  el.addEventListener("pointerup",function(e){endDrag(e,false)});
+  el.addEventListener("pointercancel",function(e){endDrag(e,true)});
+  /* Missed pointerup/cancel fallbacks (same shape as the pachislot
+     lever): if setPointerCapture failed, releasing outside the
+     handle is still caught on window -- the second fire is a no-op
+     once dragging is cleared -- and capture loss / window blur end
+     the drag too, so the handle can never stay stuck dragging
+     (unresponsive, possibly still firing) until reload. */
+  window.addEventListener("pointerup",function(e){endDrag(e,false)});
+  window.addEventListener("pointercancel",function(e){endDrag(e,true)});
+  el.addEventListener("lostpointercapture",function(e){endDrag(e,true)});
+  window.addEventListener("blur",function(){dragging=false;activeId=null});
   /* No context menu over the handle: releasing a right-button
      press (or a long touch) here must not pop a menu mid-play. */
   el.addEventListener("contextmenu",function(e){e.preventDefault()});
   el.addEventListener("keydown",function(e){
-    if(e.key==="ArrowRight"||e.key==="ArrowUp"){initAudio();setPower(S.power+2);e.preventDefault()}
-    if(e.key==="ArrowLeft"||e.key==="ArrowDown"){initAudio();setPower(S.power-2);e.preventDefault()}
+    /* never hijack browser/OS shortcuts (Ctrl/Meta/Alt+arrow etc.) */
+    if(e.ctrlKey||e.metaKey||e.altKey)return;
+    var p=null;
+    if(e.key==="ArrowRight"||e.key==="ArrowUp")p=S.power+2;
+    else if(e.key==="ArrowLeft"||e.key==="ArrowDown")p=S.power-2;
+    else if(e.key==="PageUp")p=S.power+10;
+    else if(e.key==="PageDown")p=S.power-10;
+    else if(e.key==="Home")p=0;
+    else if(e.key==="End")p=100;
+    if(p===null)return;
+    initAudio();setPower(p);e.preventDefault();
   });
 })();
 /* Keep the handle pointer's rotation centre correct when the
