@@ -402,6 +402,9 @@ body.history-open .cabinet,body.history-open .cabinet *{animation-play-state:pau
     </div>
     <div class="sheet-body" id="historyBody" tabindex="0">
       <p class="note">表示中はゲームが一時停止します。閉じると続きから再開します。</p>
+      <div class="ver"><h3>ver.17</h3><ul>
+        <li>ハンドルがマウスの右ボタン・中ボタンでも操作できてしまい、離したときにメニューが出る問題を修正しました（操作は左ボタンとタッチのみになります）</li>
+      </ul></div>
       <div class="ver"><h3>ver.16</h3><ul>
         <li>アップデート履歴を表示している間は、画面をタップしたりTabキーを押したりしても音声が再開せず、397の桜エフェクトなど盤面のアニメーションも一時停止するよう修正しました</li>
         <li>持ち玉が上限に近いときに、397プレミアと大当たりの「獲得」表示が実際に加算された玉数どおりになるよう修正しました（上限を超えて加算されなかった分は獲得に数えません）</li>
@@ -562,7 +565,7 @@ body.history-open .cabinet,body.history-open .cabinet *{animation-play-state:pau
       </div>
     </div>
     <div class="versionrow">
-      <button class="versionbtn" id="versionBtn" aria-haspopup="dialog" aria-controls="historySheet" aria-expanded="false">ver.16</button>
+      <button class="versionbtn" id="versionBtn" aria-haspopup="dialog" aria-controls="historySheet" aria-expanded="false">ver.17</button>
     </div>
   </main>
 
@@ -3016,6 +3019,9 @@ $("btnRight").addEventListener("click",function(){initAudio();setPower(84)});
   function wrapPi(a){while(a>Math.PI)a-=Math.PI*2;while(a<-Math.PI)a+=Math.PI*2;return a}
   el.addEventListener("pointerdown",function(e){
     if(dragging)return; /* one finger owns the handle at a time */
+    /* Left button / primary touch only: right- and middle-button
+       drags must not turn the handle (or fire balls). */
+    if(e.button!==0||e.isPrimary===false)return;
     initAudio();dragging=true;activeId=e.pointerId;angleMode=false;
     startY=e.clientY;startP=S.power;startA=angle(e);lastA=startA;cumA=0;
     el.setPointerCapture(e.pointerId);e.preventDefault();
@@ -3055,6 +3061,9 @@ $("btnRight").addEventListener("click",function(){initAudio();setPower(84)});
   ["pointerup","pointercancel"].forEach(function(ev){
     el.addEventListener(ev,function(e){
       if(e.pointerId===activeId){dragging=false;activeId=null}})});
+  /* No context menu over the handle: releasing a right-button
+     press (or a long touch) here must not pop a menu mid-play. */
+  el.addEventListener("contextmenu",function(e){e.preventDefault()});
   el.addEventListener("keydown",function(e){
     if(e.key==="ArrowRight"||e.key==="ArrowUp"){initAudio();setPower(S.power+2);e.preventDefault()}
     if(e.key==="ArrowLeft"||e.key==="ArrowDown"){initAudio();setPower(S.power-2);e.preventDefault()}
