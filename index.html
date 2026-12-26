@@ -402,6 +402,9 @@ body.history-open .cabinet,body.history-open .cabinet *{animation-play-state:pau
     </div>
     <div class="sheet-body" id="historyBody" tabindex="0">
       <p class="note">表示中はゲームが一時停止します。閉じると続きから再開します。</p>
+      <div class="ver"><h3>ver.19</h3><ul>
+        <li>キュイン中に別の演出音が重なってもBGMが早く戻らないよう修正し、397プレミアの払い出し音が次の回転に重ならないよう長さを調整しました</li>
+      </ul></div>
       <div class="ver"><h3>ver.18</h3><ul>
         <li>持ち玉が上限に近いときに、一般入賞口の「+5」表示が実際に加算された玉数どおりになるよう修正しました</li>
         <li>ハンドルのドラッグ終了を取り逃しても、ハンドルが操作できなくなったり打ち出しが続いたりしないよう修正しました（ウィンドウの外で離した場合やフォーカスが外れた場合も含みます）</li>
@@ -570,7 +573,7 @@ body.history-open .cabinet,body.history-open .cabinet *{animation-play-state:pau
       </div>
     </div>
     <div class="versionrow">
-      <button class="versionbtn" id="versionBtn" aria-haspopup="dialog" aria-controls="historySheet" aria-expanded="false">ver.18</button>
+      <button class="versionbtn" id="versionBtn" aria-haspopup="dialog" aria-controls="historySheet" aria-expanded="false">ver.19</button>
     </div>
   </main>
 
@@ -949,7 +952,7 @@ function kyuinWhenReady(level){
     function(){});
 }
 var echoIn=null, noiseBuf=null;
-var muted=false, volume=0.8, bgmScene="off", bgmTimer=null, bgmStep=0, bgmNext=0, duckUntil=0;
+var muted=false, volume=0.8, bgmScene="off", bgmTimer=null, bgmStep=0, bgmNext=0, duckUntil=0, duckDepth=null;
 function initAudio(){
   /* While the history sheet is open the game (and its suspended
      AudioContext) stays paused: the global pointerdown/keydown
@@ -1013,12 +1016,23 @@ function panOut(node,pan,dest){
 }
 function now(){return AC?AC.currentTime:0}
 function duck(sec,depth){
-  if(!audioReady())return;var t=now();duckUntil=Math.max(duckUntil,t+sec);
-  bgmBus.gain.cancelScheduledValues(t);
-  bgmBus.gain.setValueAtTime(bgmBus.gain.value,t);
-  bgmBus.gain.linearRampToValueAtTime(depth==null?0.02:depth,t+0.03);
-  bgmBus.gain.setValueAtTime(depth==null?0.02:depth,t+sec);
-  bgmBus.gain.linearRampToValueAtTime(0.5,t+sec+0.5);
+  if(!audioReady())return;var t=now(),d=depth==null?0.02:depth;
+  /* Overlapping ducks merge instead of cancelling each other: a
+     short duck landing inside a long one (reach / 397 SE during
+     the kyuin) must not bring the BGM back early, so the merged
+     duck keeps the latest end time and the deepest level until
+     then, and only then ramps back to 0.5 over 0.5s. A duck that
+     starts after the previous one ended starts fresh at its own
+     depth. A single duck behaves exactly as before. */
+  duckDepth=t<duckUntil&&duckDepth!=null?Math.min(duckDepth,d):d;
+  duckUntil=Math.max(duckUntil,t+sec);
+  var downEnd=t+0.03, holdEnd=Math.max(duckUntil,downEnd);
+  if(bgmBus.gain.cancelAndHoldAtTime)bgmBus.gain.cancelAndHoldAtTime(t);
+  else{bgmBus.gain.cancelScheduledValues(t);
+       bgmBus.gain.setValueAtTime(bgmBus.gain.value,t)}
+  bgmBus.gain.linearRampToValueAtTime(duckDepth,downEnd);
+  bgmBus.gain.setValueAtTime(duckDepth,holdEnd);
+  bgmBus.gain.linearRampToValueAtTime(0.5,holdEnd+0.5);
 }
 /* Silence SE that is already scheduled on the audio clock (kyuin
    hits, impact, payout cascade, reverb/echo tails): disconnecting
@@ -1362,16 +1376,24 @@ function kyuin(level){
   }
   payoutCascade(30,tf+0.55*k);
 }
-function payoutCascade(n,t0){
+function payoutCascade(n,t0,span){
   if(!AC)return;t0=t0||now();
+  /* Without span this is the original fixed 42ms clatter (bonus
+     fanfare, pockets, supply). With span (seconds from the first
+     to the last clatter) the interval, jitter and note lengths
+     compress proportionally so the whole cascade fits inside
+     span plus a scaled tail; pitches are unchanged. The 397
+     premiere uses this to end inside the result hold. */
+  var interval=span!=null&&n>1?span/(n-1):0.042;
+  var scale=Math.min(1,interval/0.042);
   for(var i=0;i<n;i++){
-    var t=t0+i*0.042+Math.random()*0.03, fr=2400+Math.random()*2800;
+    var t=t0+i*interval+Math.random()*0.03*scale, fr=2400+Math.random()*2800;
     var pan=Math.random()*1.3-0.65;
     /* metallic ball-on-ball: fundamental + inharmonic partial + tick */
-    tone({t:t,f:fr,dur:0.10,type:"sine",gain:0.05,verb:0.5,pan:pan});
-    tone({t:t,f:fr*1.51,dur:0.06,type:"sine",gain:0.022,verb:0.5,pan:pan});
-    noiseHit({t:t,dur:0.028,f:6000+Math.random()*3000,q:3,gain:0.028,pan:pan});
-    if(i%4===0)tone({t:t,f:fr/2,dur:0.12,type:"triangle",gain:0.02,verb:0.4,pan:-pan});
+    tone({t:t,f:fr,dur:0.10*scale,type:"sine",gain:0.05,verb:0.5,pan:pan});
+    tone({t:t,f:fr*1.51,dur:0.06*scale,type:"sine",gain:0.022,verb:0.5,pan:pan});
+    noiseHit({t:t,dur:0.028*scale,f:6000+Math.random()*3000,q:3,gain:0.028,pan:pan});
+    if(i%4===0)tone({t:t,f:fr/2,dur:0.12*scale,type:"triangle",gain:0.02,verb:0.4,pan:-pan});
   }
 }
 function sePocket(big){
@@ -1411,9 +1433,12 @@ function seMiss(){
 }
 /* 397 premiere jingle: an original three-note sparkle arpeggio
    (さ・く・な) into a soft chord — deliberately unlike the kyuin
-   siren (no pitch glide, no stacked impact), under 0.9s total. */
-function se397(){
-  if(!AC)return;var t=now(),k=1/S.speed;duck(0.75*k,0.1);
+   siren (no pitch glide, no stacked impact), under 0.9s total.
+   In ST/jitan (fast) the result hold is 700ms instead of 1000ms,
+   so the whole time axis shrinks by 0.72 (pitches unchanged) and
+   the jingle ends inside the hold at either 演出速度. */
+function se397(fast){
+  if(!AC)return;var t=now(),k=(fast?0.72:1)/S.speed;duck(0.75*k,0.1);
   var seq=[1318.5,1567.98,2093];
   seq.forEach(function(fr,i){
     tone({t:t+i*0.12*k,f:fr,dur:0.34*k,type:"triangle",gain:0.16,verb:0.55,echo:0.3,pan:i%2?0.3:-0.3});
@@ -1804,7 +1829,7 @@ function clearPresentation(){
   msgPriority=0;msgUntil=0;
   vibrate(0);
   if(AC&&bgmBus){
-    duckUntil=0;
+    duckUntil=0;duckDepth=null;
     try{bgmBus.gain.cancelScheduledValues(now());
         bgmBus.gain.setValueAtTime(0.5,now())}catch(e){}
   }
@@ -2069,8 +2094,13 @@ function showCutin(img,big,sub,ms,priority,seq){
    never delayed. */
 function premiere397(fast,res){
   var ms=fast?650:900, dur=ms/S.speed/1000;
+  /* Audio time scale matching se397: 0.72 in ST/jitan, halved at
+     演出高速x2, so the jingle and the payout clatter both end
+     inside the result hold (1000ms normal / 700ms ST-jitan,
+     before speed scaling) instead of spilling into the next spin. */
+  var k=(fast?0.72:1)/S.speed;
   setSakuna("smile");
-  se397();vibrate([40,40,40]);
+  se397(fast);vibrate([40,40,40]);
   /* Gift exactly once per spin: the flag lives on the reserve result,
      so even a re-entry of this presentation cannot double-pay.
      pay() credits S.balls and S.paid (hence 差玉 and the slump graph,
@@ -2085,7 +2115,7 @@ function premiere397(fast,res){
     /* Persist gift397Paid + finalDigits at once, so a reload right
        after the gift can neither re-pay it nor show other digits. */
     saveNow();
-    payoutCascade(24,now()+0.32);
+    payoutCascade(24,now()+0.32*k,0.51*k);
     var giftIv=gameInterval(function(){
       updateHud();
       if(!giftAnim||performance.now()-giftAnim.start>=giftAnim.dur){
