@@ -281,8 +281,8 @@ body.guest-banner-top .tab-banner.show{position:fixed;z-index:70;
 body.history-open .cabinet,body.history-open .cabinet *{animation-play-state:paused}
 @media(prefers-reduced-motion:reduce){.cabinet.kyuin-flash,.digit.reach,.digit.sakura397,.rightguide,.lcd .tama,.lcd .sakura-fx i,.lcd .sakura-fx .flash,.tray .balls.gift,.reserve.rainbow,.lcd .cutin.show{animation:none}}
 /* ===== small-window layout (Windows PWA resized small) =====
-   When the window is narrow (<=620px) or short (<=780px) with a fine
-   pointer, the cabinet is sized from the viewport height so the whole
+   When the window is narrow or too short for the full-size cabinet,
+   the cabinet is sized from the viewport height so the whole
    machine — board, tray and controls — fits without scrolling:
    board height = (cabinet width - 16px) / 0.7 (420x600 aspect), and
    everything around the board (including the 44px version row at
@@ -297,9 +297,17 @@ body.history-open .cabinet,body.history-open .cabinet *{animation-play-state:pau
    where the page scrolls a little instead of crushing them; below
    560px tall the title row folds away too (see the tier below), so
    the machine still fits whole down to about 476px tall.
-   Phones (coarse pointer, taller than 720px) keep the usual layout. */
+   Phones (coarse pointer, taller than 720px) keep the usual layout.
+   The height condition reaches 1120px because the full-size
+   cabinet is about 1110px tall: a fine-pointer window (or any
+   landscape window -- landscape phones and tablets have a coarse
+   pointer, so the fine-pointer conditions never caught them)
+   shorter than that cannot show the whole machine either, and
+   compacting only where the full size does not fit leaves the
+   usual display unchanged everywhere else. */
 @media (pointer:fine) and (max-width:620px),
-       (pointer:fine) and (max-height:780px),
+       (pointer:fine) and (max-height:1120px),
+       (orientation:landscape) and (max-height:1120px),
        (max-width:400px) and (max-height:720px){
   .wrap{padding:6px 6px 20px;gap:10px;grid-template-columns:minmax(0,1fr)}
   .cabinet{min-width:0;width:min(100%,540px,max(200px,calc((100dvh - 252px)*0.7 + 16px)));
@@ -343,12 +351,12 @@ body.history-open .cabinet,body.history-open .cabinet *{animation-play-state:pau
 }
 /* Short but wider windows: put the panels beside the cabinet in
    their own scroll column so nothing needs page scrolling. */
-@media (pointer:fine) and (min-width:680px) and (max-width:919px) and (max-height:780px){
+@media (pointer:fine) and (min-width:680px) and (max-width:919px) and (max-height:1120px){
   .wrap{grid-template-columns:auto minmax(230px,1fr);align-items:start}
   .cabinet{width:min(540px,calc((100dvh - 252px)*0.7 + 16px))}
   .wrap>aside{max-height:calc(100dvh - 12px);overflow:auto;padding-right:2px}
 }
-@media (pointer:fine) and (min-width:920px) and (max-height:780px){
+@media (pointer:fine) and (min-width:920px) and (max-height:1120px){
   .wrap{grid-template-columns:540px 1fr}
   .wrap>aside{position:sticky;top:6px;max-height:calc(100dvh - 12px);
     overflow:auto;padding-right:2px}
@@ -371,6 +379,7 @@ body.history-open .cabinet,body.history-open .cabinet *{animation-play-state:pau
    cabinet with the smaller offset, so board + controls still fit
    without scrolling (handle and button heights are unchanged). */
 @media (pointer:fine) and (max-height:560px),
+       (orientation:landscape) and (max-height:560px),
        (max-width:400px) and (max-height:560px){
   .titlebar{display:none}
   .cabinet{width:min(100%,540px,max(188px,calc((100dvh - 230px)*0.7 + 16px)))}
@@ -414,6 +423,9 @@ body.history-open .cabinet,body.history-open .cabinet *{animation-play-state:pau
     </div>
     <div class="sheet-body" id="historyBody" tabindex="0">
       <p class="note">表示中はゲームが一時停止します。閉じると続きから再開します。</p>
+      <div class="ver"><h3>ver.22</h3><ul>
+        <li>横向きスマホや高さの足りない画面でも筐体が収まるよう小型化の条件を広げ、音声を開始できない場合でもキュイン試聴・スタート時にランプと振動が出るようにし、別タブ引き継ぎでは所有タブの生存確認を追加して生きているタブからセーブを奪わないようにし、引き継ぎを中止したときのキーボードフォーカスも戻るよう修正しました</li>
+      </ul></div>
       <div class="ver"><h3>ver.21</h3><ul>
         <li>平均総払出の表示を理論値に合わせて約3,450発に是正し、右打ちの適正範囲を実測（強さ100が最も入賞率が高い）に合わせて76〜100に改め、V外れになる条件の説明を実装どおりに直しました。あわせて、音声が止まっている場合でもキュインのランプ・振動が出るようにし、履歴シート表示中の背景操作防止と閉じた後の音声再開、別タブ引き継ぎ後のフォーカス、リセットのSpace長押し、警告バナーの繰り返し読み上げなどを修正しました</li>
       </ul></div>
@@ -592,7 +604,7 @@ body.history-open .cabinet,body.history-open .cabinet *{animation-play-state:pau
       </div>
     </div>
     <div class="versionrow">
-      <button class="versionbtn" id="versionBtn" aria-haspopup="dialog" aria-controls="historySheet" aria-expanded="false">ver.21</button>
+      <button class="versionbtn" id="versionBtn" aria-haspopup="dialog" aria-controls="historySheet" aria-expanded="false">ver.22</button>
     </div>
   </main>
 
@@ -970,10 +982,20 @@ function resumeAudio(){
    (e.g. a kyuin paused by hiding the tab) still resume as before. */
 function audioReady(){return !!AC&&AC.state==="running"}
 function kyuinWhenReady(level){
-  var pr=initAudio();
-  if(audioReady()){kyuin(level);return}
-  if(pr&&pr.then)pr.then(function(){if(audioReady())kyuin(level)},
-    function(){});
+  var pr=initAudio(),fired=false;
+  /* Fire once the start attempt settles, ready or not: kyuin()
+     itself guards every audio call on audioReady(), so when the
+     context cannot start (no WebAudio, resume refused or parked
+     in "interrupted") the lamp flash and vibration still run,
+     exactly like the direct kyuin() paths in play. The timeout
+     covers a resume() promise that never settles. */
+  function fire(){
+    if(fired||historySheetOpen)return;
+    fired=true;kyuin(level);
+  }
+  if(audioReady()){fire();return}
+  if(pr&&pr.then)pr.then(fire,fire);
+  setTimeout(fire,500);
 }
 var echoIn=null, noiseBuf=null;
 var muted=false, volume=0.8, bgmScene="off", bgmTimer=null, bgmStep=0, bgmNext=0, duckUntil=0, duckDepth=null;
@@ -2593,6 +2615,10 @@ var restoredSave=false, savePending=false, lastSavedAt=0, takeoverPending=false;
    the save before the owner has flushed its latest progress. */
 var takeoverTimer=null, takeoverSeq=0;
 var takeoverReqId=null, takeoverStartedAt=0;
+/* Owner heartbeat seen when the takeover was requested, so the
+   no-ack completion can tell a live owner (heartbeat advanced,
+   or still fresh) from a gone one. */
+var takeoverOwnerHeartbeat=0;
 var saveWriteFailed=false;
 /* True once the player (or a save) has explicitly set the handle
    strength, so a settings-only save keeps its strength at start
@@ -2933,6 +2959,17 @@ function cancelTakeover(reason){
   if(takeoverTimer){clearTimeout(takeoverTimer);takeoverTimer=null}
   if(reason)showTabBanner(reason);
   updateSaveStatus();
+  /* The click disabled the takeover button, dropping keyboard
+     focus to <body>; a cancelled takeover re-enables it, so put
+     focus back there (ready to retry) instead of stranding it,
+     like the success / blocked paths already do. Focus that the
+     player has since moved elsewhere is never stolen. */
+  if(document.activeElement===document.body){
+    var btn=$("takeoverBtn");
+    if(btn&&!btn.disabled&&$("tabBanner").classList.contains("show")){
+      try{btn.focus({preventScroll:true})}catch(e){}
+    }else restoreFocusAfterTakeover();
+  }
 }
 if(saveBC){
   saveBC.onmessage=function(ev){
@@ -2997,7 +3034,7 @@ if(saveBC){
       /* Only the addressed requester completes; a guest that sees
          an ack for someone else lost the race and must not also
          claim (that left both tabs guests / stale overwrites). */
-      if(takeoverPending&&m.to&&m.to===takeoverReqId)completeTakeover();
+      if(takeoverPending&&m.to&&m.to===takeoverReqId)completeTakeover(true);
       else if(takeoverPending&&m.to)
         cancelTakeover("別のタブがセーブを引き継ぎました。このタブのプレイは保存されません。引き継ぎ直すと最新セーブを読み込みます（このタブでの未保存プレイは破棄されます）。");
     }
@@ -3035,7 +3072,7 @@ function restoreFocusAfterTakeover(){
   if(target&&!target.disabled)
     try{target.focus({preventScroll:true})}catch(e){}
 }
-function completeTakeover(){
+function completeTakeover(viaAck){
   if(!takeoverPending)return;
   /* Another tab claimed after this request started (e.g. it won
      the race while this tab was frozen, or BroadcastChannel was
@@ -3045,6 +3082,26 @@ function completeTakeover(){
   if(ownerRec&&ownerRec.nonce!==loadNonce
      &&(ownerRec.claimedAt||0)>takeoverStartedAt){
     cancelTakeover("別のタブがセーブを引き継ぎました。このタブのプレイは保存されません。引き継ぎ直すと最新セーブを読み込みます（このタブでの未保存プレイは破棄されます）。");
+    return;
+  }
+  /* No ack arrived (timeout completion). That also happens when
+     BroadcastChannel is unavailable or the owner is too busy to
+     answer, not only when the owner is gone -- and claiming then
+     would steal the save from a live tab whose last up-to-900ms
+     of progress is not flushed yet. The owner beats every 2s,
+     so a heartbeat that advanced since the request, or is still
+     under 3s old (2s beat + the 650ms wait), means it is very
+     likely alive: cancel and let the player retry. An acked
+     takeover skips this -- the owner has already yielded and
+     stopped beating, so its last heartbeat is legitimately
+     fresh. A just-closed owner likewise blocks only until its
+     heartbeat ages past 3s, which the banner explains. */
+  if(!viaAck&&ownerRec&&ownerRec.nonce!==loadNonce
+     &&(ownerRec.heartbeat||0)>0
+     &&((takeoverOwnerHeartbeat>0
+          &&ownerRec.heartbeat>takeoverOwnerHeartbeat)
+        ||Date.now()-ownerRec.heartbeat<3000)){
+    cancelTakeover("セーブ所有タブがまだ生きているようです（生存確認のため引き継ぎを中止しました）。このタブのプレイは保存されません。所有タブを閉じた場合は、数秒待ってからもう一度引き継いでください。");
     return;
   }
   takeoverPending=false;takeoverReqId=null;
@@ -3358,11 +3415,17 @@ $("takeoverBtn").addEventListener("click",function(){
   takeoverStartedAt=Date.now();
   takeoverReqId=loadNonce+"-"+(++takeoverSeq)+"-"
     +Math.random().toString(36).slice(2,10);
+  var ownerRec=storageRead(OWNER_KEY);
+  takeoverOwnerHeartbeat=(ownerRec&&ownerRec.nonce!==loadNonce)
+    ?(ownerRec.heartbeat||0):0;
   var seq=takeoverSeq;
   this.disabled=true;
   bcPost({type:"takeover-request",req:takeoverReqId});
   /* If the owner tab is gone it cannot ack; take over anyway --
-     but only this request's own timer may do that. */
+     but only this request's own timer may do that, and only if
+     the owner's heartbeat has gone stale by then (see
+     completeTakeover), so a live owner that simply could not
+     answer is never stolen from. */
   if(takeoverTimer)clearTimeout(takeoverTimer);
   takeoverTimer=setTimeout(function(){
     takeoverTimer=null;
