@@ -396,6 +396,57 @@ body.history-open .cabinet,body.history-open .cabinet *{animation-play-state:pau
   .card p{font-size:12.5px;line-height:1.6;margin:4px 0}
   .startbtn{padding:12px;font-size:16px;margin-top:8px}
 }
+/* ===== landscape phones (real height ~360-430px) =====
+   Stacking board over controls cannot fit a 360px-tall screen: the
+   188px width floor alone made the cabinet 472px tall, leaving the
+   handle below the fold. Landscape has width to spare, so the
+   cabinet becomes two columns instead -- board on the left sized
+   from the viewport height, title / data / tray / controls /
+   version stacked on the right -- and the whole machine fits the
+   first screen with full-size touch targets (handle 84px, preset
+   buttons 44px, power slider restored). Board height is
+   100dvh - 32px - bottom bar, so cabinet top (6px wrap padding)
+   to bottom lands 6px above the bar. LCD type is re-based on dvh
+   here because cqw now tracks the wide cabinet, not the board. */
+@media (orientation:landscape) and (pointer:coarse) and (max-height:560px){
+  .wrap{padding-left:max(6px,env(safe-area-inset-left,0px));
+    padding-right:max(6px,env(safe-area-inset-right,0px))}
+  .cabinet{--boardH:calc(100dvh - 32px - var(--bottom-padding,0px));
+    display:grid;column-gap:12px;row-gap:8px;padding:10px;
+    grid-template-columns:calc(var(--boardH)*0.7) minmax(0,1fr);
+    grid-template-rows:auto auto auto 1fr auto;
+    width:min(100%,calc(var(--boardH)*0.7 + 348px))}
+  .board{grid-column:1;grid-row:1/6;align-self:start}
+  .titlebar{display:block;grid-column:2;grid-row:1;padding:0 2px}
+  .titlebar h1{font-size:17px}
+  .titlebar p{display:block;font-size:10.5px}
+  .datastrip{grid-column:2;grid-row:2;margin-bottom:0}
+  .data b{font-size:16px}
+  .trayrow{grid-column:2;grid-row:3;margin-top:0}
+  .controls{grid-column:2;grid-row:4;margin-top:0;align-self:center}
+  .versionrow{grid-column:2;grid-row:5}
+  .handle{width:84px;height:84px}
+  .handle .grip{width:52px;height:52px;margin:-26px}
+  .handle .pointer{height:22px}
+  .handle .paw{font-size:23px}
+  .powerbox input[type=range]{display:block}
+  .preset button{min-height:44px}
+  .digit b{font-size:clamp(14px,5.6dvh,24px)}
+  .digit small{display:none}
+  .lcd .msg{font-size:clamp(9px,2.8dvh,12.5px);padding:2px 5px}
+  .lcd .cutin .big{font-size:clamp(16px,5dvh,24px)}
+  /* Start card: hero beside the text so the start button is
+     reachable without scrolling the card at 360px tall. */
+  .card{max-width:min(680px,100%);display:grid;column-gap:16px;
+    grid-template-columns:150px minmax(0,1fr);text-align:left}
+  .card>*{grid-column:2;min-width:0}
+  .card img.hero{grid-column:1;grid-row:1/7;align-self:center;justify-self:center;
+    height:auto;max-width:100%;max-height:calc(100dvh - 110px);object-fit:contain}
+  .card h2{margin-top:0}
+  .card p{line-height:1.55}
+  .card #sampleBtn{padding:8px 12px!important;margin-top:8px!important;font-size:12px}
+  .card .note{grid-column:1/-1;font-size:10.5px;line-height:1.55;margin:8px 0 0}
+}
 </style>
 </head>
 <body>
@@ -423,8 +474,11 @@ body.history-open .cabinet,body.history-open .cabinet *{animation-play-state:pau
     </div>
     <div class="sheet-body" id="historyBody" tabindex="0">
       <p class="note">表示中はゲームが一時停止します。閉じると続きから再開します。</p>
+      <div class="ver"><h3>ver.23</h3><ul>
+        <li>横向きスマホ（画面の高さ360〜430px）で盤面と操作部を横並びにし、筐体全体がスクロールなしで画面内に収まるよう修正しました</li>
+      </ul></div>
       <div class="ver"><h3>ver.22</h3><ul>
-        <li>横向きスマホや高さの足りない画面でも筐体が収まるよう小型化の条件を広げ、音声を開始できない場合でもキュイン試聴・スタート時にランプと振動が出るようにし、別タブ引き継ぎでは所有タブの生存確認を追加して生きているタブからセーブを奪わないようにし、引き継ぎを中止したときのキーボードフォーカスも戻るよう修正しました</li>
+        <li>横向きスマホや高さの足りない画面向けに小型化の条件を広げ、音声を開始できない場合でもキュイン試聴・スタート時にランプと振動が出るようにし、別タブ引き継ぎでは所有タブの生存確認を追加して生きているタブからセーブを奪わないようにし、引き継ぎを中止したときのキーボードフォーカスも戻るよう修正しました</li>
       </ul></div>
       <div class="ver"><h3>ver.21</h3><ul>
         <li>平均総払出の表示を理論値に合わせて約3,450発に是正し、右打ちの適正範囲を実測（強さ100が最も入賞率が高い）に合わせて76〜100に改め、V外れになる条件の説明を実装どおりに直しました。あわせて、音声が止まっている場合でもキュインのランプ・振動が出るようにし、履歴シート表示中の背景操作防止と閉じた後の音声再開、別タブ引き継ぎ後のフォーカス、リセットのSpace長押し、警告バナーの繰り返し読み上げなどを修正しました</li>
@@ -604,7 +658,7 @@ body.history-open .cabinet,body.history-open .cabinet *{animation-play-state:pau
       </div>
     </div>
     <div class="versionrow">
-      <button class="versionbtn" id="versionBtn" aria-haspopup="dialog" aria-controls="historySheet" aria-expanded="false">ver.22</button>
+      <button class="versionbtn" id="versionBtn" aria-haspopup="dialog" aria-controls="historySheet" aria-expanded="false">ver.23</button>
     </div>
   </main>
 
