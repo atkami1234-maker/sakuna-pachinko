@@ -230,8 +230,11 @@ table.spec td{color:#fff0f6;font-variant-numeric:tabular-nums}
    landscape phones the controls fell below the fold, and a handle
    drag in progress saw its centre jump). Fixed also keeps it
    above the start overlay (z-index 50) before play starts, so
-   the "not saved" warning and takeover button stay reachable. */
-.tab-banner.show{position:fixed;z-index:70;
+   the "not saved" warning and takeover button stay reachable,
+   but below the update-history sheet (z-index 60): the banner
+   is inert while that modal sheet is open, so it must not cover
+   the sheet's top or close button. */
+.tab-banner.show{position:fixed;z-index:55;
   top:max(10px,env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);
   width:min(1080px,calc(100% - 20px));margin:0;
   max-height:calc(100dvh - 20px);overflow:auto;
@@ -510,6 +513,9 @@ body.history-open .cabinet,body.history-open .cabinet *{animation-play-state:pau
     </div>
     <div class="sheet-body" id="historyBody" tabindex="0">
       <p class="note">表示中はゲームが一時停止します。閉じると続きから再開します。</p>
+      <div class="ver"><h3>ver.25</h3><ul>
+        <li>端末の時計が戻ったあとに別のタブがセーブを引き継いだ場合でも、古いタブがその進行を上書きしないよう直し、ゲスト案内バナーがアップデート履歴の上に重ならないようにしました</li>
+      </ul></div>
       <div class="ver"><h3>ver.24</h3><ul>
         <li>平均総払出の表示を理論値どおり約3,320発（大当たり払い出しのみ・397プレミア贈呈分を含まない）に訂正し、横向き画面やタブレット縦向きなどでの筐体の収まり・カットインの見切れを直しました。あわせて、セーブが無い状態での引き継ぎ、端末の時計が戻った場合の引き継ぎ、リセット・引き継ぎを跨いだキュインの残り、ゲスト案内バナーの出現で筐体が押し下げられる問題、引き継ぎに応じた側のキーボードフォーカスを修正しました</li>
       </ul></div>
@@ -697,7 +703,7 @@ body.history-open .cabinet,body.history-open .cabinet *{animation-play-state:pau
       </div>
     </div>
     <div class="versionrow">
-      <button class="versionbtn" id="versionBtn" aria-haspopup="dialog" aria-controls="historySheet" aria-expanded="false">ver.24</button>
+      <button class="versionbtn" id="versionBtn" aria-haspopup="dialog" aria-controls="historySheet" aria-expanded="false">ver.25</button>
     </div>
   </main>
 
@@ -2734,6 +2740,12 @@ var saveWriteFailed=false;
    instead of being overwritten with the fresh-game default 56. */
 var handleSet=false;
 var ownershipClaimedAt=0;
+/* True once our own nonce has been read back from OWNER_KEY
+   after claiming (or a heartbeat): from then on, any different
+   nonce in the record was written after us in real time, even
+   if a device-clock rollback makes its timestamps read earlier
+   than our (future-dated) claim. */
+var ownershipRecordVerified=false;
 var ownershipWaited=false, ownershipWaitHeartbeat=0;
 var loadNonce=Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,10);
 var sessionTabId=loadNonce;
@@ -2899,19 +2911,34 @@ function foreignOwnerRecord(){
   /* A newer owner record than our own claim means another tab has
      taken over since (e.g. this tab was frozen past the guest's
      takeover timeout, then thawed). Such a stale tab must never
-     write its old state over the new owner's progress. A record
-     older than our claim is just a leftover (or our claim write
-     failed) and does not block saving. */
+     write its old state over the new owner's progress. */
   var rec=storageRead(OWNER_KEY);
-  /* A heartbeat dated in the future predates a device-clock
-     rollback: that owner is not beating now (a live owner beats
-     with the rolled-back clock, so its heartbeat reads as the
-     present). Ignoring future records keeps a dead owner's
-     stale record from guesting this tab forever until the clock
-     catches up. */
-  return (rec&&rec.nonce!==loadNonce&&(rec.heartbeat||0)>=ownershipClaimedAt
-          &&ownershipClaimedAt>0
-          &&(rec.heartbeat||0)<=Date.now()+1000)?rec:null;
+  if(!rec||typeof rec.nonce!=="string"||!rec.nonce
+     ||rec.nonce===loadNonce||ownershipClaimedAt<=0)return null;
+  /* Our claim was read back from storage, so a different nonce
+     now sitting there replaced ours after we claimed, whatever
+     the clock says. In particular, if we claimed before a clock
+     rollback (ownershipClaimedAt in the future), the new owner's
+     present-time heartbeat is earlier than our claim and a pure
+     timestamp comparison would miss the takeover entirely. */
+  if(ownershipRecordVerified)return rec;
+  /* Claim write never verified (storage failure): fall back to
+     timestamps. A record older than our claim is just a leftover
+     and does not block saving, and a heartbeat dated in the
+     future predates a rollback -- that owner is not beating now
+     (a live owner beats with the rolled-back clock, so its
+     heartbeat reads as the present). Ignoring future records
+     keeps a dead owner's stale record from guesting this tab
+     forever until the clock catches up. The exception is our
+     own claim being future-dated by a rollback since we claimed:
+     then a fresh foreign heartbeat is a live new owner whose
+     heartbeat necessarily reads earlier than our claim. */
+  var now=Date.now(),hb=rec.heartbeat||0;
+  if(hb>now+1000)return null;
+  if(hb>=ownershipClaimedAt)return rec;
+  if(ownershipClaimedAt>now+1000&&hb>0&&now-hb>=0&&now-hb<8000)
+    return rec;
+  return null;
 }
 function saveNow(){
   savePending=false;
@@ -3010,10 +3037,14 @@ function hideTabBanner(){
 }
 function claimOwnership(){
   isOwner=true;ownershipResolved=true;ownershipClaimedAt=Date.now();
+  ownershipRecordVerified=false;
   if(typeof disarmReset==="function")disarmReset();
   try{localStorage.setItem(OWNER_KEY,JSON.stringify(
     {id:sessionTabId,nonce:loadNonce,heartbeat:Date.now(),
-     claimedAt:ownershipClaimedAt}))}catch(e){}
+     claimedAt:ownershipClaimedAt}));
+    var written=storageRead(OWNER_KEY);
+    ownershipRecordVerified=!!(written&&written.nonce===loadNonce);
+  }catch(e){}
   bcPost({type:"owner-claimed",claimedAt:ownershipClaimedAt});
   hideTabBanner();updateSaveStatus();
   /* Persist the restored state at once (also settles the in-flight
@@ -3337,7 +3368,13 @@ setInterval(function(){
     }
     try{localStorage.setItem(OWNER_KEY,JSON.stringify(
       {id:sessionTabId,nonce:loadNonce,heartbeat:Date.now(),
-       claimedAt:ownershipClaimedAt}))}catch(e){}
+       claimedAt:ownershipClaimedAt}));
+      /* A claim whose write failed can still become verified
+         here; never clear an earlier verification, or a foreign
+         record that overwrote this heartbeat would go unseen. */
+      var beaten=storageRead(OWNER_KEY);
+      if(beaten&&beaten.nonce===loadNonce)ownershipRecordVerified=true;
+    }catch(e){}
   }else if(ownershipResolved&&!saveBlocked){
     var rec2=storageRead(OWNER_KEY);
     if(!rec2||Date.now()-(rec2.heartbeat||0)>8000
