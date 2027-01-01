@@ -142,9 +142,9 @@ button{font:inherit;cursor:pointer;min-height:36px}
 @keyframes cutinIn{from{transform:scale(1.25);opacity:0}to{transform:scale(1);opacity:1}}
 /* Cut-in face sits above its caption text in the flex column;
    flex:none keeps a two-line sub-caption from squeezing the art. */
-.lcd .cutin img{height:58%;flex:none;filter:drop-shadow(0 6px 14px rgba(0,0,0,.4))}
+.lcd .cutin img{height:58%;flex:0 1 auto;min-height:0;object-fit:contain;filter:drop-shadow(0 6px 14px rgba(0,0,0,.4))}
 .lcd .cutin .big,.lcd .cutin .sub{flex:none}
-.lcd .cutin .big{font-size:clamp(18px,6.7cqw,36px);font-weight:900;color:#fff;letter-spacing:.05em;
+.lcd .cutin .big{font-size:clamp(18px,6.7cqw,36px);line-height:1.15;font-weight:900;color:#fff;letter-spacing:.05em;
   text-shadow:0 3px 0 #a52c63,0 0 24px rgba(255,211,77,.95)}
 .lcd .cutin .sub{font-size:13px;font-weight:800;color:#fff;text-shadow:0 2px 6px rgba(90,33,66,.8)}
 .reserves{position:absolute;left:50%;transform:translateX(-50%);top:48.6%;display:flex;gap:7px;z-index:5}
@@ -239,8 +239,15 @@ table.spec td{color:#fff0f6;font-variant-numeric:tabular-nums}
   width:min(1080px,calc(100% - 20px));margin:0;
   max-height:calc(100dvh - 20px);overflow:auto;
   box-shadow:0 14px 40px rgba(0,0,0,.55)}
-.tab-banner button{margin-left:auto;border:0;border-radius:999px;padding:9px 16px;font-weight:900;
+.tab-banner button{margin-left:auto;border:0;border-radius:999px;padding:9px 16px;min-height:44px;font-weight:900;
   background:linear-gradient(90deg,#ff3d8a,#ff8a00);color:#fff}
+.tab-banner .tab-banner-close{margin-left:0;background:transparent;border:1px solid #ffd34d;color:#fff3d6}
+/* Before play starts the fixed banner floats over the start
+   overlay; reserve its measured height at the top of the overlay
+   so it never covers the start card. During play the banner can
+   be dismissed with its close button instead. */
+body.guest-banner-top .overlay{padding-top:calc(var(--tab-banner-h,0px) + 28px)}
+body.guest-banner-top .card{max-height:calc(100dvh - var(--tab-banner-h,0px) - 46px)}
 .settingsrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 #resetBtn{border-color:#ff8a8a;color:#ffd7d7}
 #resetBtn.armed{background:linear-gradient(180deg,#ff5f6e,#d81b3a);color:#fff;border-color:#ffd7d7}
@@ -486,6 +493,44 @@ body.history-open .cabinet,body.history-open .cabinet *{animation-play-state:pau
   .card #sampleBtn{padding:8px 12px!important;margin-top:8px!important;font-size:12px}
   .card .note{grid-column:1/-1;font-size:10.5px;line-height:1.55;margin:8px 0 0}
 }
+/* Landscape coarse-pointer screens taller than 640px (e.g.
+   800x641, 1024x768 tablets) used to fall back to the stacked
+   compact form, collapsing the cabinet to ~288-377px wide.
+   Keep the two-column cabinet, with the board height capped so
+   very tall landscape screens do not grow without bound. */
+@media (orientation:landscape) and (pointer:coarse) and (min-height:641px) and (max-height:1120px){
+  .wrap{grid-template-columns:minmax(0,1fr);
+    padding-left:max(6px,env(safe-area-inset-left,0px));
+    padding-right:max(6px,env(safe-area-inset-right,0px))}
+  .cabinet{--boardH:min(calc(100dvh - 32px - var(--bottom-padding,0px)),760px);
+    max-width:none;
+    display:grid;column-gap:12px;row-gap:8px;padding:10px;
+    grid-template-columns:calc(var(--boardH)*0.7) minmax(0,1fr);
+    grid-template-rows:auto auto auto 1fr auto;
+    width:min(100%,calc(var(--boardH)*0.7 + 348px))}
+  .board{grid-column:1;grid-row:1/6;align-self:start}
+  .titlebar{display:block;grid-column:2;grid-row:1;padding:0 2px}
+  .titlebar h1{font-size:17px}
+  .titlebar p{display:block;font-size:10.5px}
+  .datastrip{grid-column:2;grid-row:2;margin-bottom:0}
+  .data b{font-size:16px}
+  .trayrow{grid-column:2;grid-row:3;margin-top:0}
+  .controls{grid-column:2;grid-row:4;margin-top:0;align-self:center}
+  .versionrow{grid-column:2;grid-row:5}
+  .handle{width:84px;height:84px}
+  .handle .grip{width:52px;height:52px;margin:-26px}
+  .handle .pointer{height:22px}
+  .handle .paw{font-size:23px}
+  .powerbox input[type=range]{display:block}
+  .preset button{min-height:44px}
+  .digit b{font-size:clamp(14px,5.6dvh,24px)}
+  .digit small{display:none}
+  .lcd .msg{font-size:clamp(9px,2.8dvh,12.5px);padding:2px 5px}
+  .lcd .cutin .big{font-size:clamp(16px,5dvh,24px)}
+  .lcd .cutin{padding:4px}
+  .lcd .cutin img{height:42%}
+  .lcd .cutin .sub{font-size:11px;line-height:1.25}
+}
 </style>
 </head>
 <body>
@@ -513,6 +558,9 @@ body.history-open .cabinet,body.history-open .cabinet *{animation-play-state:pau
     </div>
     <div class="sheet-body" id="historyBody" tabindex="0">
       <p class="note">表示中はゲームが一時停止します。閉じると続きから再開します。</p>
+      <div class="ver"><h3>ver.26</h3><ul>
+        <li>ゲスト案内バナーを閉じられるようにし、開始前はバナーの分だけ開始カードを下げて重ならないようにしました。あわせて、横向きタブレットなどで筐体が急に小さくなる境界、カットインの見切れ、ハンドルにフォーカスがあるときのSpaceキーでのスクロール、2つのタブが同時に引き継ごうとしたときに所有者がいなくなる場合を修正しました</li>
+      </ul></div>
       <div class="ver"><h3>ver.25</h3><ul>
         <li>端末の時計が戻ったあとに別のタブがセーブを引き継いだ場合でも、古いタブがその進行を上書きしないよう直し、ゲスト案内バナーがアップデート履歴の上に重ならないようにしました</li>
       </ul></div>
@@ -624,6 +672,7 @@ body.history-open .cabinet,body.history-open .cabinet *{animation-play-state:pau
 <div class="tab-banner" id="tabBanner" role="alert">
   <span id="tabBannerText"></span>
   <button id="takeoverBtn">このタブで引き継ぐ</button>
+  <button id="tabBannerClose" class="tab-banner-close" aria-label="案内を閉じる">閉じる</button>
 </div>
 <div class="wrap" id="appWrap" inert aria-hidden="true">
   <main class="cabinet" id="cabinet" aria-label="パチンコ台">
@@ -703,7 +752,7 @@ body.history-open .cabinet,body.history-open .cabinet *{animation-play-state:pau
       </div>
     </div>
     <div class="versionrow">
-      <button class="versionbtn" id="versionBtn" aria-haspopup="dialog" aria-controls="historySheet" aria-expanded="false">ver.25</button>
+      <button class="versionbtn" id="versionBtn" aria-haspopup="dialog" aria-controls="historySheet" aria-expanded="false">ver.26</button>
     </div>
   </main>
 
@@ -2730,6 +2779,7 @@ var restoredSave=false, savePending=false, lastSavedAt=0, takeoverPending=false;
    the save before the owner has flushed its latest progress. */
 var takeoverTimer=null, takeoverSeq=0;
 var takeoverReqId=null, takeoverStartedAt=0;
+var tabBannerDismissed=false, lastYieldAt=0;
 /* Owner heartbeat seen when the takeover was requested, so the
    no-ack completion can tell a live owner (heartbeat advanced,
    or still fresh) from a gone one. */
@@ -3023,15 +3073,26 @@ function updateStartGate(){
 function showTabBanner(text){
   /* The heartbeat re-shows this every 2s while the owner tab is
      gone; rewriting identical text into a role=alert banner
-     makes screen readers announce it again and again. */
+     makes screen readers announce it again and again. Once the
+     player dismisses the banner it stays hidden until the next
+     ownership change (becomeGuest / hideTabBanner re-arm it);
+     the save-status note in the panel keeps the warning. */
   var textEl=$("tabBannerText");
   if(textEl.textContent!==text)textEl.textContent=text;
-  $("tabBanner").classList.add("show");
-  /* Float above the start overlay until play starts (see CSS). */
-  if(!$("overlay").classList.contains("hide"))
+  if(tabBannerDismissed)return;
+  var banner=$("tabBanner");
+  banner.classList.add("show");
+  /* Float above the start overlay until play starts (see CSS);
+     reserve the measured height so it covers neither the card
+     nor, once dismissed, the board. */
+  if(!$("overlay").classList.contains("hide")){
     document.body.classList.add("guest-banner-top");
+    document.documentElement.style.setProperty(
+      "--tab-banner-h",banner.offsetHeight+"px");
+  }
 }
 function hideTabBanner(){
+  tabBannerDismissed=false;
   $("tabBanner").classList.remove("show");
   document.body.classList.remove("guest-banner-top");
 }
@@ -3066,6 +3127,7 @@ function restoreFocusAfterGuest(){
 }
 function becomeGuest(reason){
   var resetHadFocus=document.activeElement===$("resetBtn");
+  tabBannerDismissed=false;
   isOwner=false;ownershipResolved=true;
   if(typeof disarmReset==="function")disarmReset();
   showTabBanner(reason);
@@ -3190,11 +3252,20 @@ if(saveBC){
         }
         saveNow();
         var resetHadFocus=document.activeElement===$("resetBtn");
-        isOwner=false;ownershipResolved=true;
+        isOwner=false;ownershipResolved=true;lastYieldAt=Date.now();
         if(typeof disarmReset==="function")disarmReset();
         showTabBanner("別のタブにセーブを引き継ぎました。このタブのプレイは保存されません。引き継ぎ直すと最新セーブを読み込みます（このタブでの未保存プレイは破棄されます）。");
         updateSaveStatus();
         if(resetHadFocus)restoreFocusAfterGuest();
+        bcPost({type:"takeover-ack",to:m.req});
+      }else if(!isOwner&&lastYieldAt&&m.startedAt
+               &&m.startedAt<=lastYieldAt){
+        /* Concurrent takeover race: two guests requested at once,
+           the election loser was acked first and cancelled, and
+           the winner's request reached us after we yielded. Ack
+           it too (it started before the yield), or the winner
+           times out against our still-fresh heartbeat and every
+           tab ends up a guest with no owner. */
         bcPost({type:"takeover-ack",to:m.req});
       }
     }else if(m.type==="takeover-ack"){
@@ -3538,6 +3609,8 @@ $("btnRight").addEventListener("click",function(){initAudio();setPower(100)});
   el.addEventListener("keydown",function(e){
     /* never hijack browser/OS shortcuts (Ctrl/Meta/Alt+arrow etc.) */
     if(e.ctrlKey||e.metaKey||e.altKey)return;
+    /* Space on the focused slider must not scroll the page. */
+    if(e.key===" "||e.key==="Spacebar"){e.preventDefault();return}
     var p=null;
     if(e.key==="ArrowRight"||e.key==="ArrowUp")p=S.power+2;
     else if(e.key==="ArrowLeft"||e.key==="ArrowDown")p=S.power-2;
@@ -3606,6 +3679,12 @@ $("autoStopBtn").addEventListener("click",function(){
   setMsg(S.autoStop?"保留満タン自動停止 ON":"保留満タン自動停止 OFF（止め打ち案内のみ）",1);
   saveNow();
 });
+$("tabBannerClose").addEventListener("click",function(){
+  tabBannerDismissed=true;
+  $("tabBanner").classList.remove("show");
+  document.body.classList.remove("guest-banner-top");
+  this.blur();restoreFocusAfterTakeover();
+});
 $("takeoverBtn").addEventListener("click",function(){
   if(isOwner||takeoverPending||saveBlocked)return;
   takeoverPending=true;
@@ -3617,7 +3696,7 @@ $("takeoverBtn").addEventListener("click",function(){
     ?(ownerRec.heartbeat||0):0;
   var seq=takeoverSeq;
   this.disabled=true;
-  bcPost({type:"takeover-request",req:takeoverReqId});
+  bcPost({type:"takeover-request",req:takeoverReqId,startedAt:takeoverStartedAt});
   /* If the owner tab is gone it cannot ack; take over anyway --
      but only this request's own timer may do that, and only if
      the owner's heartbeat has gone stale by then (see
